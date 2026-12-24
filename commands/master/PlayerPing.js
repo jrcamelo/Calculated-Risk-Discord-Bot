@@ -12,6 +12,6 @@ module.exports = class PlayerPingCommand extends BaseCommand {
   canMention = true
 
   async execute() {
-    this.sendReply(this.turn.pingNotPlayed())
+    return this.sendReply(this.turn.pingNotPlayed())
   }
 }

@@ -4,6 +4,8 @@ const SlashMessageAdapter = require("./slash_message_adapter")
 const SlashComponents = require("./slash_components")
 const { makeEphemeralOptions } = require("../utils/discord_compat")
 
+const QUEUE_TIMEOUT_MS = 2500
+
 module.exports = class InteractionConductor {
   static channelQueues = {}
 
@@ -24,16 +26,6 @@ module.exports = class InteractionConductor {
         return
       }
 
-      await command.prepare()
-      const validationError = await command.validate()
-      if (validationError) {
-        await adapter.sendEphemeral(validationError)
-        return
-      }
-
-      if (this.shouldDefer(command)) {
-        await interaction.deferReply(command.ephemeral ? makeEphemeralOptions() : {}).catch(() => null)
-      }
       const channelId = interaction.channelId || interaction.channel?.id || "global"
       this.addToChannelQueue(channelId, { interaction, adapter, command })
     } catch (e) {
@@ -47,11 +39,18 @@ module.exports = class InteractionConductor {
   }
 
   static addToChannelQueue(id, item) {
+    item.deadline = item.interaction.createdTimestamp + QUEUE_TIMEOUT_MS
+    item.timeout = setTimeout(() => InteractionConductor.expireSlashCommand(item), item.deadline - Date.now())
     if (!(id in InteractionConductor.channelQueues)) {
       InteractionConductor.channelQueues[id] = new WaitQueue()
       setImmediate(InteractionConductor.readChannelQueue, id)
     }
     InteractionConductor.channelQueues[id].push(item)
+  }
+
+  static async expireSlashCommand(item) {
+    item.cancelled = true
+    await item.adapter.sendEphemeral("This channel is busy. Please try again.").catch(() => null)
   }
 
   static shouldDefer(command) {
@@ -69,12 +68,24 @@ module.exports = class InteractionConductor {
   }
 
   static async handleSlashCommand(item) {
+    clearTimeout(item.timeout)
+    if (item.cancelled) return
+    if (Date.now() >= item.deadline) return this.expireSlashCommand(item)
+
     const { interaction, adapter, command } = item
     try {
+      await command.prepare()
+      const validationError = await command.validate()
+      if (validationError) return await adapter.sendEphemeral(validationError)
+
+      if (this.shouldDefer(command)) {
+        await interaction.deferReply(command.ephemeral ? makeEphemeralOptions() : {})
+      }
       await command.execute()
     } catch (e) {
       console.error(`/${interaction.commandName} caused an error at ${new Date()}`, e)
-      if (!interaction.deferred && !interaction.replied) {
+      if (interaction.replied) return
+      if (!interaction.deferred) {
         await adapter.sendEphemeral("There was an error while running this command.").catch(() => null)
       } else {
         await interaction.editReply("There was an error while running this command.").catch(() => null)

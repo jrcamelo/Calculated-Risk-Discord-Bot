@@ -12,6 +12,6 @@ module.exports = class RollIdCommand extends BaseRollCommand {
     this.roll = new Roll(this.message, this.arg, this.gameTime, this.turnNumber, null, this.isTest, this.isRanked)
     this.roll.doRollWithID()
     if (this.saveRollOrReturnWarning()) return
-    this.sendRollResult()
+    await this.sendRollResult()
   }
 }

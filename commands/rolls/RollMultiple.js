@@ -22,7 +22,7 @@ module.exports = class RollMultipleCommand extends BaseRollCommand {
     }
 
     if (this.saveMultipleRollsOrReturnWarning()) return
-    this.sendRollResult()
+    await this.sendRollResult()
   }
 
   async sendRollResult() {
