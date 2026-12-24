@@ -323,15 +323,16 @@ module.exports = class Turn {
       .map(player => player.id);
 
     const alliances = this.diplomacy.alliances.map(alliance => alliance.filter(id => players.includes(id)));
-    const lonePlayers = players.filter(p => !alliances.flat().includes(p));
-    const sortedAlliances = alliances.map(alliance => this.shufflesort(alliance));
+    const allied = new Set(alliances.flat());
+    const lonePlayers = this.shuffle(players.filter(id => !allied.has(id)));
+    const shuffledAlliances = alliances.map(alliance => this.shuffle(alliance));
     const result = [];
 
-    const maxLength = Math.max(lonePlayers.length, ...sortedAlliances.map(a => a.length));
+    const maxLength = Math.max(lonePlayers.length, ...shuffledAlliances.map(a => a.length));
 
     for (let i = 0; i < maxLength; i++) {
       const round = [];
-      for (const alliance of sortedAlliances) {
+      for (const alliance of shuffledAlliances) {
         if (alliance[i] !== undefined) {
           round.push(alliance[i]);
         }
@@ -339,12 +340,8 @@ module.exports = class Turn {
       if (lonePlayers[i] !== undefined) {
         round.push(lonePlayers[i]);
       }
-      result.push(...this.shufflesort(round));
+      result.push(...this.shuffle(round));
     }
-
-    console.log(lonePlayers);
-    console.log(sortedAlliances);
-    console.log(result);
 
     let text = ''
     let count = 1
@@ -369,10 +366,6 @@ module.exports = class Turn {
       player.clearAllNAPs()
     }
     this.calculatePacts()
-  }
-
-  shufflesort(arr) {
-    return arr.sort(() => Math.random() - 0.5);
   }
 
   shuffle(array) {

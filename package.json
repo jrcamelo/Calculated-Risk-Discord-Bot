@@ -6,7 +6,7 @@
     "deploy:commands": "node scripts/deploy_commands.js",
     "deploy:guild-commands": "node scripts/deploy_commands.js --guild",
     "clear:guild-commands": "node scripts/deploy_commands.js --clear-guild",
-    "test": "node --check index.js && node -e \"const { buildCommands } = require('./scripts/deploy_commands'); const commands = buildCommands(); console.log(commands.length + ' slash commands generated')\" && node --test test/interaction_queue.test.js"
+    "test": "node --check index.js && node -e \"const { buildCommands } = require('./scripts/deploy_commands'); const commands = buildCommands(); console.log(commands.length + ' slash commands generated')\" && node --test"
   },
   "keywords": [],
   "author": "JR",
