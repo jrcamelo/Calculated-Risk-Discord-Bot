@@ -130,6 +130,18 @@ test("renamed slash options preserve handler argument order and map attachments"
   }), `<@${firstPlayer.id}> 0 20 1 2 <@${secondPlayer.id}> 0 30 3 4`)
 })
 
+test("duel keeps optional stats in their own slots for both fighters", () => {
+  const args = stats => buildLegacyArgs("duel", makeInteraction("duel", {}, master, {
+    fighter_a: firstPlayer, fighter_b: secondPlayer, ...stats,
+  }))
+  const expected = (a, b) => `<@${firstPlayer.id}> ${a} <@${secondPlayer.id}> ${b}`
+  assert.equal(args({}), expected("0 20 0 0", "0 20 0 0"))
+  assert.equal(args({ a_attack: 3, b_defense: -2 }), expected("0 20 3 0", "0 20 0 -2"))
+  assert.equal(args({ a_hp: 4, b_bonus: 8 }), expected("0 4 0 0", "8 20 0 0"))
+  assert.equal(args({ a_bonus: -1, a_defense: 5, b_hp: 0, b_attack: 7 }),
+    expected("-1 20 0 5", "0 0 7 0"))
+})
+
 async function schedule(channel, caller, options) {
   const interaction = makeInteraction("pingafterturns", channel, caller, options)
   await submit(interaction)

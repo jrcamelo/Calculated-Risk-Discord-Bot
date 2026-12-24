@@ -287,18 +287,14 @@ function legacyValue(interaction, option) {
 }
 
 function buildDuelArgs(interaction) {
-  return joinArgs([
-    mentionUser(interaction, "fighter_a"),
-    getInteger(interaction, "a_bonus"),
-    getInteger(interaction, "a_hp"),
-    getInteger(interaction, "a_attack"),
-    getInteger(interaction, "a_defense"),
-    mentionUser(interaction, "fighter_b"),
-    getInteger(interaction, "b_bonus"),
-    getInteger(interaction, "b_hp"),
-    getInteger(interaction, "b_attack"),
-    getInteger(interaction, "b_defense"),
-  ])
+  // Fill all four positions so Duel's single-number shorthand never reinterprets a named stat.
+  return joinArgs(["a", "b"].flatMap(side => [
+    mentionUser(interaction, `fighter_${side}`),
+    getInteger(interaction, `${side}_bonus`) ?? 0,
+    getInteger(interaction, `${side}_hp`) ?? 20,
+    getInteger(interaction, `${side}_attack`) ?? 0,
+    getInteger(interaction, `${side}_defense`) ?? 0,
+  ]))
 }
 
 function buildRepeatedUserTextArgs(interaction, userName, textName, count) {
