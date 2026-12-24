@@ -69,10 +69,10 @@ module.exports = class BaseRollCommand extends BaseCommand {
 
   sendWarningOnInvalidLimit() {
     if (!this.isValidNumber(this.limit)) {
-      this.replyDeletable("<Limit> is not a valid number.")
+      this.replyDeletable("<Sides> is not a valid number.")
       return true
     } else if (this.limit > 100000000000) {
-      this.replyDeletable("<Limit> is too big, try rolling lower than 10¹¹.")
+      this.replyDeletable("<Sides> cannot exceed 10¹¹.")
       return true
     }
     return false
@@ -80,10 +80,10 @@ module.exports = class BaseRollCommand extends BaseCommand {
 
   sendWarningOnInvalidMultiple(maximum=BaseRollCommand.MULTIPLE_ROLL_LIMIT) {
     if (!this.isValidNumber(this.multiple)) {
-      this.replyDeletable("<Multiple> is not a valid number.")
+      this.replyDeletable("<Count> is not a valid number.")
       return true
     } else if (this.multiple > maximum) {
-      this.replyDeletable(`Too many rolls, <Multiple> has to be lower than ${BaseRollCommand.MULTIPLE_ROLL_LIMIT}.`)
+      this.replyDeletable(`<Count> cannot exceed ${maximum}.`)
       return true
     }
     return false

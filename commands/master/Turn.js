@@ -6,7 +6,7 @@ const { stripDiscordMentions } = require("../../utils/discord")
 module.exports = class TurnCommand extends BaseCommand {
   static aliases = ["Turn", "Mup"]
   static description = "Starts next turn with an image and description. (Aliases: Mup)"
-  static argsDescription = "[Description] {Image}"
+  static argsDescription = "[Description] {MUP}"
   static category = "Master"
 
   canDelete = false

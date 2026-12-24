@@ -11,6 +11,7 @@ process.env.DATABASE_PATH = "storage"
 const Database = require("../database")
 const Game = require("../models/game")
 const Parser = require("../handler/parser")
+const { buildLegacyArgs, getAttachment } = require("../handler/slash_option_mappings")
 const InteractionConductor = require("../handler/interaction_conductor")
 const RollCommand = require("../commands/rolls/Roll")
 const { MessageFlags } = require("../utils/discord_compat")
@@ -66,7 +67,7 @@ function makeInteraction(commandName, channel, user, text = {}) {
       getInteger: name => text[name] ?? null,
       getUser: name => text[name] ?? null,
       getString: name => text[name] ?? null,
-      getAttachment: () => null,
+      getAttachment: name => text[name] ?? null,
     },
     deferred: false,
     replied: false,
@@ -103,6 +104,31 @@ function makeInteraction(commandName, channel, user, text = {}) {
 function submit(...interactions) {
   return Promise.all(interactions.map(interaction => InteractionConductor.onSlashCommand(interaction)))
 }
+
+test("renamed slash options preserve handler argument order and map attachments", () => {
+  const args = (name, values) => buildLegacyArgs(name, makeInteraction(name, {}, master, values))
+  const roll = { count: 2, sides: 20, intention: "Move" }
+  for (const prefix of ["", "test"]) {
+    assert.equal(args(prefix + "rolld", roll), "20 Move")
+    assert.equal(args(prefix + "rollx", roll), "2 Move")
+    assert.equal(args(prefix + "rolldx", roll), "20 2 Move")
+    assert.equal(args(prefix + "rollxd", roll), "2 20 Move")
+  }
+  for (const name of ["startgame", "endgame", "turn", "turnedit", "turneditold"]) {
+    const mup = { name: "map.png" }
+    assert.equal(getAttachment(makeInteraction(name, {}, master, { mup }), name), mup)
+  }
+  for (const name of ["ally", "betray", "nap", "break"]) {
+    assert.equal(args(name, { player: firstPlayer, player_10: secondPlayer }),
+      `<@${firstPlayer.id}> <@${secondPlayer.id}>`)
+  }
+  assert.equal(args("cede", { player: firstPlayer, message: "North" }), `<@${firstPlayer.id}> North`)
+  assert.equal(args("vote", { choice: "Yes" }), "Yes")
+  assert.equal(args("duel", {
+    fighter_a: firstPlayer, a_bonus: 0, a_hp: 20, a_attack: 1, a_defense: 2,
+    fighter_b: secondPlayer, b_bonus: 0, b_hp: 30, b_attack: 3, b_defense: 4,
+  }), `<@${firstPlayer.id}> 0 20 1 2 <@${secondPlayer.id}> 0 30 3 4`)
+})
 
 async function schedule(channel, caller, options) {
   const interaction = makeInteraction("pingafterturns", channel, caller, options)

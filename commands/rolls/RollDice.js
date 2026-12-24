@@ -3,8 +3,8 @@ const Roll = require("../../models/roll")
 
 module.exports = class RollDiceCommand extends BaseRollCommand {
   static aliases = ["RollD", "RD", "D"]
-  static description = "Roll with a specified limit. 10¹¹ is the maximum value. (Aliases: RD, D)"
-  static argsDescription = "<Limit> [Intention] {Attachment}"
+  static description = "Roll with a custom die. 10¹¹ is the maximum value. (Aliases: RD, D)"
+  static argsDescription = "<Sides> [Intention] {Attachment}"
   static category = "Player"
 
   neededArgsAmount = 1

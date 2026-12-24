@@ -38,7 +38,7 @@ const rollDigit = () => {
 module.exports = class DuelCommand extends BaseCommand {
     static aliases = ["Duel"]
     static description = "Duel two mentioned users."
-    static argsDescription = "<@User1> [bonus] [hp] [atk] [def] <@User2> [bonus] [hp] [atk] [def]"
+    static argsDescription = "<@User1> [bonus] [hp] [attack] [defense] <@User2> [bonus] [hp] [attack] [defense]"
     static category = "Master"
 
     needsMention = true

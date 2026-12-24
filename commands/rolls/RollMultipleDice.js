@@ -3,8 +3,8 @@ const Roll = require("../../models/roll")
 
 module.exports = class RollMultipleDiceCommand extends BaseRollCommand {
   static aliases = ["RollXD", "RXD", "XD"]
-  static description = "Do multiple rolls with a limit. `RollDX` also works (Aliases: RXD, XD)"
-  static argsDescription = "<Multiple> <Limit> [Intention] {Attachment}"
+  static description = "Do multiple rolls with a custom die. `RollDX` also works (Aliases: RXD, XD)"
+  static argsDescription = "<Count> <Sides> [Intention] {Attachment}"
   static category = "Player"
 
   neededArgsAmount = 2

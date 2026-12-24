@@ -2,9 +2,9 @@ const BaseCommand = require("../base_command")
 const StatusCommand = require("../info/StatusShorter")
 
 module.exports = class TurnEditOldCommand extends BaseCommand {
-  static aliases = ["EditOld"]
+  static aliases = ["TurnEditOld", "EditOld"]
   static description = "Updates the description or mup of an old turn."
-  static argsDescription = "<Turn> [Description] {Image}"
+  static argsDescription = "<Turn> [Description] {MUP}"
   static category = "Master"
 
   canDelete = false

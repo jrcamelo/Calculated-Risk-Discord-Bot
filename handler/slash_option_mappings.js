@@ -43,10 +43,10 @@ function turnOption() {
   return integerOption("turn", "Turn number to show.", false)
 }
 
-function targets(count = 10) {
-  const options = [userOption("target", "Target player.", true)]
+function targetPlayers(count = 10) {
+  const options = [userOption("player", "Target player.", true)]
   for (let i = 2; i <= count; i++) {
-    options.push(userOption(`target_${i}`, `Additional target player ${i}.`, false))
+    options.push(userOption(`player_${i}`, `Additional target player ${i}.`, false))
   }
   return options
 }
@@ -71,11 +71,11 @@ function repeatedStrings(name, description, count = 10) {
   return options
 }
 
-function rollOptions(hasLimit = false, hasMultiple = false, limitFirst = false) {
+function rollOptions(hasSides = false, hasCount = false, sidesFirst = false) {
   const options = []
-  if (hasLimit && limitFirst) options.push(integerOption("limit", "Maximum roll value.", true))
-  if (hasMultiple) options.push(integerOption("multiple", "Number of rolls.", true))
-  if (hasLimit && !limitFirst) options.push(integerOption("limit", "Maximum roll value.", true))
+  if (hasSides && sidesFirst) options.push(integerOption("sides", "Number of sides on the die.", true))
+  if (hasCount) options.push(integerOption("count", "Number of rolls.", true))
+  if (hasSides && !sidesFirst) options.push(integerOption("sides", "Number of sides on the die.", true))
   options.push(stringOption("intention", "Roll intention.", true))
   options.push(attachmentOption("attachment", "Image/file to attach to the intention.", false))
   return options
@@ -84,7 +84,7 @@ function rollOptions(hasLimit = false, hasMultiple = false, limitFirst = false) 
 const SCHEMAS = {
   alliances: { options: [turnOption()] },
   allmuplinks: { options: [] },
-  muplinkexport: { options: [channelOption("channel", "Channel containing the game.", false), stringOption("game_id", "Previous game id.", false)] },
+  exportmuplinks: { options: [channelOption("channel", "Channel containing the game.", false), stringOption("game_id", "Previous game id.", false)] },
   allmups: { options: [] },
   bonuses: { options: [] },
   cedes: { options: [turnOption()] },
@@ -111,10 +111,10 @@ const SCHEMAS = {
   betrayallalliances: { options: [] },
   breakallpacts: { options: [] },
   close: { options: [] },
-  endgame: { options: [stringOption("description", "Final turn description.", false), attachmentOption("image", "Final MUP image.", false)] },
+  endgame: { options: [stringOption("description", "Final turn description.", false), attachmentOption("mup", "Final MUP image.", false)] },
   renamegame: { options: [stringOption("title", "New game title.", true)] },
   reopengame: { options: [] },
-  startgame: { options: [stringOption("title", "Game title.", true), attachmentOption("first_mup", "First MUP image.", false)] },
+  startgame: { options: [stringOption("title", "Game title.", true), attachmentOption("mup", "First MUP image.", false)] },
   transfergame: { options: [userOption("new_master", "New game master.", true)] },
   lurkeradd: { options: repeatedUserText("user", "faction", "Faction name", 5, false), buildArgs: interaction => buildRepeatedUserTextArgs(interaction, "user", "faction", 5) },
   add: { options: repeatedUserText("user", "faction", "Faction name", 5, false), buildArgs: interaction => buildRepeatedUserTextArgs(interaction, "user", "faction", 5) },
@@ -151,20 +151,20 @@ const SCHEMAS = {
   slotremove: { options: repeatedStrings("faction", "Faction slot to remove", 10), buildArgs: interaction => buildRepeatedStringArgs(interaction, "faction", 10) },
   turn: { options: [stringOption("description", "Turn description.", false), attachmentOption("mup", "Turn MUP image.", false)] },
   turnedit: { options: [stringOption("description", "Turn description.", false), attachmentOption("mup", "Turn MUP image.", false)] },
-  editold: { options: [integerOption("turn", "Turn number to edit.", true), stringOption("description", "Turn description.", false), attachmentOption("mup", "Turn MUP image.", false)] },
+  turneditold: { options: [integerOption("turn", "Turn number to edit.", true), stringOption("description", "Turn description.", false), attachmentOption("mup", "Turn MUP image.", false)] },
 
-  ally: { options: targets(10) },
-  betray: { options: targets(10) },
-  cede: { options: [userOption("target", "Player receiving the cede.", true), stringOption("message", "Cede message.", false), attachmentOption("attachment", "Cede attachment.", false)] },
+  ally: { options: targetPlayers(10) },
+  betray: { options: targetPlayers(10) },
+  cede: { options: [userOption("player", "Player receiving the cede.", true), stringOption("message", "Cede message.", false), attachmentOption("attachment", "Cede attachment.", false)] },
   checkneedroll: { options: [] },
   claim: { options: [stringOption("faction", "Faction name.", false)] },
   hardquit: { options: [] },
-  nap: { options: targets(10) },
-  break: { options: targets(10) },
+  nap: { options: targetPlayers(10) },
+  break: { options: targetPlayers(10) },
   ragequit: { options: [] },
   say: { options: [stringOption("message", "Message to add to history.", false), attachmentOption("attachment", "Image/file to add to history.", false)] },
   skip: { options: [] },
-  vote: { options: [stringOption("vote", "Your vote.", true)] },
+  vote: { options: [stringOption("choice", "Your vote.", true)] },
 
   roll: { options: rollOptions(false, false) },
   rolld: { options: rollOptions(true, false, true) },
@@ -174,7 +174,7 @@ const SCHEMAS = {
   rollx: { options: rollOptions(false, true) },
   rollxd: { options: rollOptions(true, true, false) },
   testroll: { options: rollOptions(false, false) },
-  testrolldice: { options: rollOptions(true, false, true) },
+  testrolld: { options: rollOptions(true, false, true) },
   testrolldx: { options: rollOptions(true, true, true) },
   testrolldnd: { options: [stringOption("expression", "DnD roll expression, like 2d20+5.", true), stringOption("intention", "Roll intention.", true), attachmentOption("attachment", "Image/file to attach to the intention.", false)] },
   testrollid: { options: rollOptions(false, false) },
@@ -188,12 +188,12 @@ const SCHEMAS = {
       userOption("fighter_b", "Second fighter.", true),
       integerOption("a_bonus", "First fighter bonus.", false),
       integerOption("a_hp", "First fighter HP.", false),
-      integerOption("a_atk", "First fighter attack.", false),
-      integerOption("a_def", "First fighter defense.", false),
+      integerOption("a_attack", "First fighter attack.", false),
+      integerOption("a_defense", "First fighter defense.", false),
       integerOption("b_bonus", "Second fighter bonus.", false),
       integerOption("b_hp", "Second fighter HP.", false),
-      integerOption("b_atk", "Second fighter attack.", false),
-      integerOption("b_def", "Second fighter defense.", false),
+      integerOption("b_attack", "Second fighter attack.", false),
+      integerOption("b_defense", "Second fighter defense.", false),
     ],
     buildArgs: buildDuelArgs,
   },
@@ -291,13 +291,13 @@ function buildDuelArgs(interaction) {
     mentionUser(interaction, "fighter_a"),
     getInteger(interaction, "a_bonus"),
     getInteger(interaction, "a_hp"),
-    getInteger(interaction, "a_atk"),
-    getInteger(interaction, "a_def"),
+    getInteger(interaction, "a_attack"),
+    getInteger(interaction, "a_defense"),
     mentionUser(interaction, "fighter_b"),
     getInteger(interaction, "b_bonus"),
     getInteger(interaction, "b_hp"),
-    getInteger(interaction, "b_atk"),
-    getInteger(interaction, "b_def"),
+    getInteger(interaction, "b_attack"),
+    getInteger(interaction, "b_defense"),
   ])
 }
 
