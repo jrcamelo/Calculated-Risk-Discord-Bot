@@ -1,9 +1,10 @@
 const Player = require("./player");
 const bronKerbosch = require("../utils/bronkerbosch");
+const discordUtils = require("../utils/discord");
 const HistoryEntry = require("./history_entry");
 
 module.exports = class Turn {
-  constructor(_database, mup = "", description = "", number = 0, players = null, factionSlots = null, diplomacy=null, pacts=null, rolls = null, poll = "", votes = null, cedes = null, cedeMessages = null, history = null, startedAt = null) {
+  constructor(_database, mup = "", description = "", number = 0, players = null, factionSlots = null, diplomacy = null, pacts = null, lurkers = null, rolls = null, poll = "", votes = null, cedes = null, cedeMessages = null, history = null, startedAt = null) {
     this._database = _database
     this.description = description
     this.mup = mup
@@ -13,6 +14,7 @@ module.exports = class Turn {
     this.factionSlots = factionSlots || []
     this.diplomacy = diplomacy
     this.pacts = pacts
+    this.lurkers = lurkers || []
     this.cedes = cedes || []
     this.cedeMessages = cedeMessages || []
     this.history = history || []
@@ -21,7 +23,7 @@ module.exports = class Turn {
     this._rolls = rolls || []
   }
 
-  static fromPreviousTurn(_database, previous, mup, description, factionSlots, diplomacy, pacts) {
+  static fromPreviousTurn(_database, previous, mup, description, factionSlots, diplomacy, pacts, lurkers) {
     return new Turn(
       _database,
       mup,
@@ -31,9 +33,10 @@ module.exports = class Turn {
       factionSlots,
       diplomacy,
       pacts,
+      lurkers
     )
   }
-  
+
   static playersToNewTurn(oldPlayers) {
     const newPlayers = {};
     for (let player of Object.values(oldPlayers)) {
@@ -66,11 +69,31 @@ module.exports = class Turn {
     return this._players[id];
   }
 
+  getAllPlayerIds() {
+    return Object.values(this._players).map(player => { return player.id });
+  }
+
+  isLurker(userId) {
+    return this.lurkers.findIndex(([id]) => id === userId) !== -1
+  }
+
   addPlayer(discordUser, factionName) {
     const faction = factionName ? this.getAndRemoveFactionIfExists(factionName) : ""
     this._players[discordUser.id] = new Player(discordUser, faction)
     this.addHistory(HistoryEntry.join(discordUser.id, factionName))
+    this.removeLurker(discordUser)
     return this._players[discordUser.id]
+  }
+
+  addLurker(discordUser, factionName) {
+    if (!discordUser || !discordUser.id) return
+    if (!this.lurkers) this.lurkers = []
+    const idx = this.lurkers.findIndex(([id]) => id === discordUser.id)
+    if (idx !== -1) {
+      this.lurkers[idx][1] = factionName
+    } else {
+      this.lurkers.push([discordUser.id, factionName])
+    }
   }
 
   renamePlayer(player, factionName) {
@@ -92,10 +115,14 @@ module.exports = class Turn {
   kickPlayer(player) {
     player.alive = false;
     player.removed = true;
+    this.breakAlliancesAndNAPFromPlayer(player)
+    this.calculateDiplomacy()
     this.addHistory(HistoryEntry.leave(player.id))
   }
   banPlayer(player) {
+    this.breakAlliancesAndNAPFromPlayer(player)
     delete this._players[player.id]
+    this.calculateDiplomacy()
     this.addHistory(HistoryEntry.leave(player.id))
   }
 
@@ -111,6 +138,27 @@ module.exports = class Turn {
     this.addHistory(HistoryEntry.revive(player.id))
   }
 
+  removeLurker(discordUser) {
+    if (!discordUser || !discordUser.id) return false
+    if (this.lurkers) {
+      const index = this.lurkers.findIndex(([id]) => id === discordUser.id)
+      if (index !== -1) {
+        this.lurkers.splice(index, 1)
+        return true
+      }
+    }
+    return false
+  }
+
+  breakAlliancesAndNAPFromPlayer(breakingPlayer) {
+    this._players[breakingPlayer.id].clearAllAlliances();
+    this._players[breakingPlayer.id].clearAllNAPs();
+    for (let id of this.getAllPlayerIds()) {
+      this._players[id].break(breakingPlayer)
+      this._players[id].betray(breakingPlayer)
+    }
+  }
+
   addRoll(roll) {
     this._rolls.push(roll)
     this._players[roll.playerId].rolled = true
@@ -119,7 +167,7 @@ module.exports = class Turn {
     }
     this.addHistory(HistoryEntry.roll(roll.playerId, roll.formattedValue, roll.intention))
   }
-  
+
   playerHashToList() {
     const list = Object.values(this._players)
     list.sort((a, b) => a.compareToOtherPlayer(b))
@@ -176,7 +224,8 @@ module.exports = class Turn {
     }
     // TODO: Temporary fix, disabling factionSlots til it calms down
     if (!Array.isArray(this.factionSlots)) { this.factionSlots = []; }
-    return this.factionSlots.find(slot => slot.toLowerCase().match(faction.toLowerCase()))
+    const normalizedFaction = faction.toLowerCase()
+    return this.factionSlots.find(slot => slot.toLowerCase().includes(normalizedFaction))
   }
 
   factionExists(faction) {
@@ -198,10 +247,9 @@ module.exports = class Turn {
     const onesided = []
     const alreadyCounted = {}
     for (let player of players) {
-      if (!player.alive) continue
       for (let allyId of player.getAllies()) {
         const ally = this.getPlayerFromId(allyId)
-        if (!ally || !ally.alive) continue
+        if (!ally) continue
         if (alreadyCounted[[player.id, allyId]]) continue
         alreadyCounted[[allyId, player.id]] = true
         if (ally.isAlly(player.id)) {
@@ -238,10 +286,9 @@ module.exports = class Turn {
     const onesided = []
     const alreadyCounted = {}
     for (let player of players) {
-      if (!player.alive) continue
       for (let pacteeId of player.getNAPs()) {
         const pactee = this.getPlayerFromId(pacteeId)
-        if (!pactee || !pactee.alive) continue
+        if (!pactee) continue
         if (alreadyCounted[[player.id, pacteeId]]) continue
         alreadyCounted[[pacteeId, player.id]] = true
         if (pactee.isNAP(player.id)) {
@@ -256,38 +303,125 @@ module.exports = class Turn {
     this.pacts = { alliances, onesided }
   }
 
+  listNotPlayedAtRandomOrder() {
+    console.log(this.diplomacy.alliances)
+    console.log(this.playerHashToList())
+    let text = ''
+    let count = 1
+    for (let player of this.shuffle(this.playerHashToList())) {
+      if (player.alive && !player.rolled) {
+        text += `${count}. ${player.usernameWithFaction()}\n`
+        count += 1
+      }
+    }
+    return text || 'Everyone has already rolled.'
+  }
+
+  listAlliancesInSemiRandomOrder() {
+    const players = this.playerHashToList()
+      .filter(player => player.alive)
+      .map(player => player.id);
+
+    const alliances = this.diplomacy.alliances.map(alliance => alliance.filter(id => players.includes(id)));
+    const allied = new Set(alliances.flat());
+    const lonePlayers = this.shuffle(players.filter(id => !allied.has(id)));
+    const shuffledAlliances = alliances.map(alliance => this.shuffle(alliance));
+    const result = [];
+
+    const maxLength = Math.max(lonePlayers.length, ...shuffledAlliances.map(a => a.length));
+
+    for (let i = 0; i < maxLength; i++) {
+      const round = [];
+      for (const alliance of shuffledAlliances) {
+        if (alliance[i] !== undefined) {
+          round.push(alliance[i]);
+        }
+      }
+      if (lonePlayers[i] !== undefined) {
+        round.push(lonePlayers[i]);
+      }
+      result.push(...this.shuffle(round));
+    }
+
+    let text = ''
+    let count = 1
+    for (let playerId of result) {
+      const player = this.getPlayerFromId(`${playerId}`)
+      if (!player) continue
+      text += `${count}. ${this.getPlayerFromId(`${playerId}`).usernameWithFaction()}\n`
+      count += 1
+    }
+    return text || 'Everyone has already rolled.'
+  }
+
+  breakAllAlliances() {
+    for (const player of this.playerHashToList()) {
+      player.clearAllAlliances()
+    }
+    this.calculateDiplomacy()
+  }
+  
+  breakAllPacts() {
+    for (const player of this.playerHashToList()) {
+      player.clearAllNAPs()
+    }
+    this.calculatePacts()
+  }
+
+  shuffle(array) {
+    let currentIndex = array.length, randomIndex;
+    while (currentIndex > 0) {
+      randomIndex = Math.floor(Math.random() * currentIndex);
+      currentIndex--;
+      [array[currentIndex], array[randomIndex]] = [
+        array[randomIndex], array[currentIndex]];
+    }
+    return array;
+  }
+
   listNotPlayed() {
-    const text = this.pingPlayers(function(player) {
+    const text = this.pingPlayers(function (player) {
       if (player.alive && !player.rolled) {
         return `${player.usernameWithFaction()}\n`
       }
-    })    
+    })
     return text || "Everyone has already rolled. Mup when?";
   }
 
+  listBonuses() {
+    let text = "";
+    for (let player of this.playerHashToList()) {
+      if (player.bonus) {
+        text += player.usernameWithFaction() + " -- Bonus: " + player.bonus + "\n";
+      }
+    }
+    return text || "No bonuses";
+  }
+
   pingNotPlayed() {
-    const text = this.pingPlayers(function(player) {
+    const text = this.pingPlayers(function (player) {
       if (player.alive && !player.rolled) {
         return `${player.ping()} `
       }
-    })    
+    })
     return text || "Everyone has already rolled. Mup when?";
   }
 
   pingAlive() {
-    const text = this.pingPlayers(function(player) {
+    const text = this.pingPlayers(player => {
       if (player.alive) {
-        return `${player.ping()} `
+        return player.ping() + " "
       }
-    })    
-    return text || "War leads nowhere. Everyone is dead.";
+    })
+    if (text && text.trim()) {
+      return text + this.pingLurkers()
+    }
+    return "War leads nowhere. Everyone is dead."
   }
 
   pingEveryone() {
-    const text = this.pingPlayers(function(player) {
-      return `${player.ping()} `
-    })    
-    return text;
+    const text = this.pingPlayers(player => player.ping() + " ")
+    return text + this.pingLurkers()
   }
 
   pingPlayers(callback) {
@@ -301,6 +435,11 @@ module.exports = class Turn {
     return text
   }
 
+  pingLurkers() {
+    if (!this.lurkers || !this.lurkers.length) return ""
+    return this.lurkers.map(lurker => `<@!${lurker[0]}> `).join("")
+  }
+
   saveAddendum(player, addendum) {
     this.addHistory(HistoryEntry.say(player.id, addendum))
   }
@@ -308,7 +447,7 @@ module.exports = class Turn {
   saveAllyHistory(player, ally) {
     this.addHistory(HistoryEntry.ally(player.id, ally.id))
   }
-  
+
   saveBetrayHistory(player, ally) {
     this.addHistory(HistoryEntry.betray(player.id, ally.id))
   }

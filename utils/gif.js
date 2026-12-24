@@ -3,6 +3,8 @@ const Jimp = require('jimp');
 const sharp = require('sharp');
 const fse = require('fs-extra');
 const ImageDownloader = require('image-downloader');
+const path = require('path');
+const UploadStorage = require('./upload_storage');
 
 module.exports = class GifMaker {
   constructor(serverId, gameId, mups, delay = 1000) {
@@ -38,6 +40,7 @@ module.exports = class GifMaker {
   async makeGif(callback) {
     console.log(`Making gif for ${this.serverId} ${this.gameId}...`)
     await this.downloadMups()
+    console.log(this.links)
     await this.makeGifFrames()
     if (this.gifFrames.length === 0) return callback()
     await this.writeGif()
@@ -46,21 +49,40 @@ module.exports = class GifMaker {
   }
 
   async downloadMups() {
+    const imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'];
     for (let i = 0; i < this.links.length; i++) {
-      const link = this.links[i];
-      const options = {
-        url: link,
-        dest: `${this.getDownloadFolderPath()}${i}.jpg`
+      const link = this.links[i];      
+      const pathname = UploadStorage.isLocalUpload(link)
+        ? link
+        : new URL(link).pathname.split('?')[0];
+      const extension = pathname.split('.').pop().toLowerCase();
+
+      if (imageExtensions.includes(extension)) {
+        const dest = `${this.getDownloadFolderPath()}${i}.jpg`
+        try {
+          if (UploadStorage.isLocalUpload(link)) {
+            await fse.copy(path.resolve(process.cwd(), link), dest)
+          } else {
+            await ImageDownloader.image({ url: link, dest })
+          }
+        }  catch(error) {
+          console.log(`An error occurred while downloading ${link}: ${error.message}`);
+        }
+      } else {
+        console.log("Skipping gif frame: " + link)
       }
-        await ImageDownloader.image(options)
     }
   }
 
   async makeGifFrames() {
     for (let i = 0; i < this.links.length; i++) {
-      const image = await this.treatImage(i)
-      const frame = new GifFrame(image.bitmap, { delayCentisecs: this.delay / 10 })
-      this.gifFrames.push(frame)
+      try {
+        const image = await this.treatImage(i)
+        const frame = new GifFrame(image.bitmap, { delayCentisecs: this.delay / 10 })
+        this.gifFrames.push(frame)
+      } catch(error) {
+        console.log(`An error occurred while making gif frames: ${error.message}`);
+      }
     }
   }
 

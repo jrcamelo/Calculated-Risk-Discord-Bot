@@ -6,15 +6,18 @@ const Game = require("../../models/game")
 
 module.exports = class GameStartCommand extends BaseCommand {
   static aliases = ["ReopenGame", "RestartGame"]
-  static description = "Reopens the last finished game in the channel. Currently not available."
+  static description = "Reopens the last finished game in the channel. Currently not available. (Aliases: RestartGame)"
   static argsDescription = ""
   static category = "Master"
 
   canDelete = false
+  masterOnly = true
+  acceptAdmins = true
+  acceptModerators = true
 
   async validate() {
-    if (!this.isOwner())
-      return "This command is not available."
+    const validationError = await super.validate()
+    if (validationError) return validationError
     if (this.game != null) {
       return "There is already a game in this channel."
     }
@@ -32,6 +35,8 @@ module.exports = class GameStartCommand extends BaseCommand {
     this.game = this.database.getGame()
     if (this.game != null) this.turn = this.game._turn
     if (!this.game) return this.replyDeletable("Could not read old game.")
+    // Moving the archive preserves its indexes and endedAt. The next finish
+    // skips player and master awards because this game already paid out.
     if (!this.database.saveAsNewGame()) return this.replyDeletable("Could not reopen game.")
     this.replyDeletable("Done!")
   }

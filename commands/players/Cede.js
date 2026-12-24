@@ -2,7 +2,7 @@ const BaseCommand = require("../base_command")
 const { makeMessageLink } = require("../../utils/discord");
 module.exports = class PlayerCedeCommand extends BaseCommand {
   static aliases = ["Cede", "Send"]
-  static description = "Cede lands to another player."
+  static description = "Cede lands to another player. (Aliases: Send)"
   static argsDescription = "<@User> <Message>"
   static category = "Player"
 
@@ -11,7 +11,7 @@ module.exports = class PlayerCedeCommand extends BaseCommand {
   playerOnly = true
   aliveOnly = true
   needsMention = true
-  canMention = false
+  canMention = true
   ignoreFirstArg = true
 
   async execute() {
@@ -31,6 +31,8 @@ module.exports = class PlayerCedeCommand extends BaseCommand {
       }
       break
     }
+    // Save the cede before posting. Keep the queue until the message reference
+    // has been saved too, or this snapshot can overwrite a later action.
     if (this.saveOrReturnWarning()) return
     await this.sendReply(text || "Error")
     if (success) { 

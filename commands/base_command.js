@@ -1,7 +1,10 @@
 const emotes = require("../utils/emotes")
 const discordUtils = require("../utils/discord")
 const Database = require("../database")
-const { MessageEmbed } = require("discord.js")
+const fse = require("fs-extra")
+const { EmbedBuilder, PermissionFlagsBits } = require("../utils/discord_compat")
+const SlashComponents = require("../handler/slash_components")
+const UploadStorage = require("../utils/upload_storage")
 
 module.exports = class BaseCommand {
   // Command Settings
@@ -70,6 +73,7 @@ module.exports = class BaseCommand {
     this.mentionedUser = this.getMentionedUser()
     if (this.mentionedUser && this.turn)
       this.mentionedPlayer = this.turn.getPlayer(this.mentionedUser)
+    this.attachmentObject = this.getMessageAttachmentObject()
     this.attachment = this.getMessageAttachment()
     if (this.ignoreFirstArg) 
       this.args.shift();
@@ -135,7 +139,12 @@ module.exports = class BaseCommand {
 
   async sendReply(content, overrideDeletable = false) {
     const options = {}
-    if (!this.canMention) options.allowedMentions = { parse: [] }
+    if (this.canMention) {
+      options.allowedMentions = { parse: ["users"] }
+    } else {
+      options.allowedMentions = { parse: [] }
+    }
+    if (this.message._isSlashCommand && this.ephemeral) options.ephemeral = true
     this.reply = await this.doSendReply(content, options)
     await this.afterReply({ overrideDeletable })
     return this.reply
@@ -152,30 +161,51 @@ module.exports = class BaseCommand {
   }
 
   async doSendReply(content, options) {
-    if (content instanceof MessageEmbed) {
-      return this.message.channel.send(content)
-    } else {
-      return this.message.channel.send(content, options)
-    }
+    return this.message.channel.send(this.makeSendPayload(content, options))
+  }
+
+  makeSendPayload(content, options = {}) {
+    if (content instanceof EmbedBuilder) return { embeds: [content], ...options }
+    if (content && typeof content === "object" && !Buffer.isBuffer(content)) return { ...content, ...options }
+    return { content: content == null ? "" : String(content), ...options }
   }
 
   async afterReply(options) {
     this.prepareToListenForReactions()
+    await this.beforeSlashControls()
     if (this.canDelete || (options && options.overrideDeletable)) {
       await this.addDeleteReaction()
     }
     if (this.reactions && Object.keys(this.reactions).length) {
+      if (this.message._isSlashCommand) return this.updateSlashControls()
       this.waitReplyReaction()
     }
   }
+
+  async beforeSlashControls() {}
 
   async sendImageMessage(image) {
     const options = {
       files: [image]
     }
-    this.reply = await this.doSendReply("", options)
-    await this.afterReply()
-    return this.reply
+    try {
+      this.reply = await this.doSendReply("", options)
+      await this.afterReply()
+      return this.reply
+    } finally {
+      this.deleteUploadedImage(image)
+    }
+  }
+
+  deleteUploadedImage(image) {
+    if (typeof image !== "string") return
+    if (UploadStorage.isLocalUpload(image)) return
+    try {
+      fse.removeSync(image)
+    } catch (e) {
+      console.log("ERROR: Delete uploaded image")
+      console.log(e)
+    }
   }
 
 
@@ -191,6 +221,7 @@ module.exports = class BaseCommand {
   }
 
   async waitReplyReaction() {
+    if (this.message._isSlashCommand) return this.updateSlashControls()
     const time = this.ephemeral ? 20000 : 60000
     const options = { max: 1, time, errors: ['time'] };
     this.reply.awaitReactions(this.reactionFilter, options)
@@ -211,6 +242,10 @@ module.exports = class BaseCommand {
   async addReact(emote, callback) {
     if (!this.valid) return
     if (this.reply == null) return
+    if (this.message._isSlashCommand) {
+      this.reactions[emote] = callback
+      return
+    }
     try {
       await this.reply.react(emote)
     } catch(e) { } // Message deleted at the same time as adding reaction 
@@ -231,12 +266,20 @@ module.exports = class BaseCommand {
         return await command.waitReplyReaction();
     command.reactions = []
     command.valid = false
+    if (command._slashComponentId) SlashComponents.remove(command._slashComponentId)
     return await collected.message.delete();
   }
 
   async stopEphemeral(collected, command) {
     command.ephemeral = false
     command.waitReplyReaction()
+  }
+
+  async updateSlashControls() {
+    if (!this.message._isSlashCommand || !this.reply || !this.reply.edit) return
+    try {
+      await this.reply.edit({ components: SlashComponents.makeRows(this) })
+    } catch (_e) { }
   }
   
 /* -------------------------------------------------------------------------- */
@@ -261,8 +304,12 @@ module.exports = class BaseCommand {
   }
 
   hasPermissions(permission) {
-    const member = this.message.channel.guild.members.cache.get(this.user.id);
-    return member.permissions.has(permission) || this.isOwner();
+    const member = this.message.member || this.message.channel.guild.members.cache.get(this.user.id);
+    const permissions = {
+      MANAGE_MESSAGES: PermissionFlagsBits.ManageMessages,
+      ADMINISTRATOR: PermissionFlagsBits.Administrator,
+    }
+    return member?.permissions?.has(permissions[permission] || permission) || this.isOwner();
   }
 
   /* -------------------------------------------------------------------------- */
@@ -337,10 +384,32 @@ module.exports = class BaseCommand {
   }
   
   getMessageAttachment() {
-    if (this.message.attachments.size > 0) {
-      return this.message.attachments.values().next().value.url;
-    }
+    const attachment = this.getMessageAttachmentObject()
+    if (attachment) return attachment.url
     return null;
+  }
+
+  getMessageAttachmentObject() {
+    if (this.message.attachments.size > 0) {
+      return this.message.attachments.values().next().value
+    }
+    return null
+  }
+
+  slashAttachmentFileName(defaultName = "attachment.png") {
+    const name = this.attachmentObject?.name || this.attachmentObject?.filename || defaultName
+    return String(name).replace(/[\\/]/g, "_") || defaultName
+  }
+
+  async saveSlashAttachmentToUploads() {
+    if (!this.message._isSlashCommand || !this.attachmentObject) return this.attachment
+    this.attachment = await UploadStorage.saveUrl(
+      this.attachmentObject.url,
+      this.serverId,
+      this.channel.id,
+      this.slashAttachmentFileName("attachment.png")
+    )
+    return this.attachment
   }
 
   /* -------------------------------------------------------------------------- */
@@ -360,25 +429,6 @@ module.exports = class BaseCommand {
       multiple.push(mentionAndArg)
     }
     return multiple
-  }
-
-  /* -------------------------------------------------------------------------- */
-  /*                                  Database                                  */
-  /* -------------------------------------------------------------------------- */ 
-  
-  save() {
-    if (this.game != null) {
-      return this.game.save()
-    }
-    return true
-  }
-
-  saveOrReturnWarning() {
-    if (!this.save()) {
-      console.log("ERROR: Could not save at " + this.message.content)
-      return this.replyEphemeral("There was an error while saving this game.")
-    }
-    return false
   }
 
 }

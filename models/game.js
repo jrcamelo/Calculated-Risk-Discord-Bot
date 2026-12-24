@@ -5,18 +5,23 @@ const SaveGameOnMasterStats = require("../tasks/server/set/SaveGameOnMasterStats
 const PlayerStats = require("./player_stats")
 
 module.exports = class Game {
-  constructor(_database, name, masterId, masterUsername, channel, turnNumber = 0, startedAt = Date.now(), banList = null, quitList = null, endedAt = null) {
+  constructor(_database, name, masterId, masterUsername, channel, turnNumber = 0, startedAt = Date.now(), banList = null, quitList = null, endedAt = null, closed = null, keepSlotsOnMup = null, maxAllies = -1, maxNAPs = -1) {
     this._database = _database
     this.channel = channel
     this.name = name
     this.masterId = masterId
     this.masterUsername = masterUsername
     this.turnNumber = turnNumber
+    this.turnReminders = []
     this.startedAt = startedAt
     this.endedAt = endedAt
     this.uniqueId = `${channel}-${startedAt}`
     this.banList = banList || [];
     this.quitList = quitList || [];
+    this.closed = closed || false;
+    this.keepSlotsOnMup = keepSlotsOnMup || false;
+    this.maxAllies = maxAllies;
+    this.maxNAPs = maxNAPs;
     this._turn = _database ? _database.getTurn(this.turnNumber) || new Turn(_database) : null
   }
 
@@ -37,9 +42,15 @@ module.exports = class Game {
   }
 
   nextTurn(mup, description) {
+    let oldFactionSlots = this._turn.factionSlots;
     this.turnNumber += 1
-    this._turn = Turn.fromPreviousTurn(this._database, this._turn, mup, description, this._turn.slots, this._turn.diplomacy, this._turn.pacts)
+    this.turnReminders = this.turnReminders.filter(r => r.targetTurn >= this.turnNumber)
+    this._turn = Turn.fromPreviousTurn(this._database, this._turn, mup, description, this._turn.slots, this._turn.diplomacy, this._turn.pacts, this._turn.lurkers)
     this._turn.startedAt = Date.now()
+
+    if (this.keepSlotsOnMup == true) {
+      this._turn.factionSlots = oldFactionSlots
+    }
     this._database.saveNewTurn(this._turn)
   }
 
@@ -70,7 +81,7 @@ module.exports = class Game {
     return turns
   }
 
-  getMups() {      
+  getMups() {
     return this.getAllTurns().map(t => t.mup)
   }
 
@@ -84,12 +95,22 @@ module.exports = class Game {
   }
 
   finishGame() {
+    if (!this.endedAt) {
+      this.saveOnPlayerStats()
+      this.saveOnMasterStats()
+    }
     this.endedAt = Date.now()
     this.save()
     this.saveOnServer()
-    this.saveOnPlayerStats()
-    this.saveOnMasterStats()
     return this._database.outdateCurrentGame(this)
+  }
+
+  toggleClosedClaims() {
+    if (this.closed == null) {
+      this.closed = true
+    } else {
+      this.closed = !this.closed
+    }
   }
 
   saveOnServer() {
@@ -135,8 +156,13 @@ module.exports = class Game {
     this.banList.push(playerId)
   }
 
-  isPlayerBanned(playerId) {    
+  isPlayerBanned(playerId) {
     return this.banList.includes(playerId)
+  }
+
+  unbanPlayer(playerId) {
+    const i = this.banList.indexOf(playerId)
+    if (i !== -1) this.banList.splice(i, 1)
   }
 
   addToQuitList(playerId) {
@@ -145,6 +171,11 @@ module.exports = class Game {
 
   isPlayerPermaQuit(playerId) {
     return this.quitList.includes(playerId)
+  }
+
+  unquitPlayer(playerId) {
+    const i = this.quitList.indexOf(playerId)
+    if (i !== -1) this.quitList.splice(i, 1)
   }
 
   pingMaster() {

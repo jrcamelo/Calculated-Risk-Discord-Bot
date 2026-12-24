@@ -9,18 +9,18 @@ module.exports = class MupsCommand extends PaginatedCommand {
 
   canDelete = true
   needsGame = true
-  shouldLoop = false
+  shouldLoop = true
   index = 0
-  step = 25
+  step = 20
 
   async execute() {
-    this.ceiling = this.turn._rolls.length
+    this.ceiling = this.turn.number
 
     this.gamePresenter = new GamePresenter(this.game)
     await this.sendReply(this.getReply())
   }
 
   getReply() {
-    return this.gamePresenter.makeListOfAllMupsEmbed(this.index)
+    return this.gamePresenter.makeListOfAllMupsEmbed(this.index, this.step)
   }
 }

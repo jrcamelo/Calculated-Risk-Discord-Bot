@@ -1,4 +1,4 @@
-const Discord = require('discord.js');
+const Discord = require('../utils/discord_compat');
 const GetServerGames = require('../tasks/server/get/GetServerGames')
 const GetServerChannelGames = require('../tasks/server/get/GetServerChannelGames')
 const GetServerPlayerGames = require('../tasks/server/get/GetServerPlayerGames')
@@ -39,10 +39,11 @@ module.exports = class OldGamePresenter {
     const game = this.result[index]
     if (!game) return `Error?`
     const embed = new Discord.MessageEmbed()
-      .setTitle(`${game.name}`)
       .setDescription(this.makeEmbedDescription(game))
-      .setThumbnail(game.mup)
       .setFooter(`Game ${index + 1} / ${this.result.length}`)
+    const title = String(game.name || "").trim()
+    if (title) embed.setTitle(title.substring(0, 250))
+    if (game.mup) embed.setThumbnail(game.mup)
     if (this.getPlayerCount(game)) {
       embed.addFields(this.makePlayerFields(game))
     }
