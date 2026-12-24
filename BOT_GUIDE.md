@@ -34,7 +34,7 @@ A human master posts map updates (MUPs), adjudicates territory and advances turn
 - Allies and non-aggression pacts are directed player ID maps. One-sided offers count toward limits. Mutual links form groups through `utils/bronkerbosch.js`. Check both directions, history and both summaries (`calculateDiplomacy`, `calculatePacts`) after edits. Some removal paths refresh only diplomacy.
 - `/turn` checks a 60-second cooldown when `startedAt` exists, saves the upload, calls `Game.nextTurn`, saves, then sends status, reminders and the usual ping. `/editold` saves older turns directly. Its current-turn branch edits in memory without a subsequent save.
 
-- `/pingafterturns <turns> [reason] [user] … [user_10]` lets anyone in an ongoing game schedule a self-reminder. Only the game Master can select others. Confirmation is private. The reason is public (250 characters). One reminder per recipient per target turn, with existing reminders preserved on overlap.
+- `/pingafterturns <turns> [reason] [user] [user_2] [user_3]` lets anyone in an ongoing game schedule a self-reminder. Only the game Master can select others, up to three recipients per command. Confirmation is private. The reason is public (250 characters). One reminder per recipient per target turn, with existing reminders preserved on overlap.
 - `Game.turnReminders` stores `{ userId, targetTurn, reason }` in game.json. Older games default to an empty array. `Game.nextTurn` drops only earlier targets. After status and before the usual player ping, `/turn` sends current reminders in batches with explicit recipient allowlists. Failed sends are logged. No retries on later turns or status views.
 
 | On rollover | Behavior in `Turn.fromPreviousTurn` and `Player.newTurn` |

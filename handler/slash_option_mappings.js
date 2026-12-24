@@ -133,7 +133,7 @@ const SCHEMAS = {
     options: [
       { ...integerOption("turns", "Number of turns to wait.", true), minValue: 1 },
       { ...stringOption("reason", "Public reminder text, e.g. Truce expires."), maxLength: 250 },
-      ...Array.from({ length: 10 }, (_, i) => userOption(i ? `user_${i + 1}` : "user",
+      ...Array.from({ length: 3 }, (_, i) => userOption(i ? `user_${i + 1}` : "user",
         i ? "Additional recipient (Master only)." : "Defaults to you. Masters can select other users.")),
     ],
   },

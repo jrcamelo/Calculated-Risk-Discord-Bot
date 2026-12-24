@@ -11,7 +11,7 @@ module.exports = class PingAfterTurnsCommand extends BaseCommand {
   static aliases = ["PingAfterTurns"];
   static description =
     "Ping yourself after a number of turns (e.g. cooldowns, reminders). Masters can ping others.";
-  static argsDescription = "<turns> [reason] [user] [user_2...]";
+  static argsDescription = "<turns> [reason] [user] [user_2] [user_3]";
   static category = "Game";
 
   needsGame = true;
@@ -39,6 +39,8 @@ module.exports = class PingAfterTurnsCommand extends BaseCommand {
           .filter((word) => /^<@!?\d+>$/.test(word))
           .map((word) => word.replace(/\D/g, ""));
     this.userIds = [...new Set(ids.length ? ids : [this.user.id])];
+    if (this.userIds.length > userFields.length)
+      return `Choose up to ${userFields.length} recipients.`;
     if (!this.isMaster() && this.userIds.some((id) => id !== this.user.id))
       return "Only the game Master can schedule reminders for other users.";
 
