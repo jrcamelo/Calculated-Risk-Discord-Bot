@@ -10,6 +10,7 @@ module.exports = class RollIdCommand extends BaseRollCommand {
   async execute() {
     this.addAttachmentToIntention()
     this.roll = new Roll(this.message, this.arg, this.gameTime, this.turnNumber, null, this.isTest, this.isRanked)
+    // Slash rolls use the interaction ID after its first six digits, before a reply exists.
     this.roll.doRollWithID()
     if (this.saveRollOrReturnWarning()) return
     await this.sendRollResult()

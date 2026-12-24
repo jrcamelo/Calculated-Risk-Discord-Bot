@@ -9,5 +9,7 @@ module.exports = class TestRollDiceMultipleCommand extends RollDiceMultipleComma
 
   isTest = true
   
+  // The inherited execute calls the multiple-roll helper. This single-roll
+  // override alone does not prevent writes. Use isolated fixtures.
   saveRollOrReturnWarning() {}
 }

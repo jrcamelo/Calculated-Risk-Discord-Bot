@@ -35,6 +35,8 @@ module.exports = class GameStartCommand extends BaseCommand {
     this.game = this.database.getGame()
     if (this.game != null) this.turn = this.game._turn
     if (!this.game) return this.replyDeletable("Could not read old game.")
+    // Moving the archive preserves its indexes and endedAt. The next finish
+    // skips player and master awards because this game already paid out.
     if (!this.database.saveAsNewGame()) return this.replyDeletable("Could not reopen game.")
     this.replyDeletable("Done!")
   }

@@ -17,6 +17,7 @@ module.exports = class GameEndCommand extends BaseCommand {
 
   async execute() {
     await this.saveSlashAttachmentToUploads()
+    // A final image or description advances the turn, affecting the roster and XP.
     if (this.attachment || this.arg) {
       const mup = this.attachment || this.turn.mup
       this.game.nextTurn(mup, this.arg)

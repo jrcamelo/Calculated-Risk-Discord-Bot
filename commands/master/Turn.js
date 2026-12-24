@@ -24,6 +24,8 @@ module.exports = class TurnCommand extends BaseCommand {
     const status = new StatusCommand(this.message, this.args)
     await status.prepare()
     await status.tryExecute()
+    // Deliver between status and the normal ping. Only recipients may be pinged.
+    // Due reminders stay on disk until rollover. Failed sends are logged without retry.
     await this.sendTurnReminders()
     const ping = new PingCommand(this.message, this.args)
     await ping.prepare()

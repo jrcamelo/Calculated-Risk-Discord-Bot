@@ -20,6 +20,8 @@ module.exports = class TurnEditOldCommand extends BaseCommand {
       return this.replyDeletable("Invalid turn number.")
     }
     await this.saveSlashAttachmentToUploads()
+    // Older turns save both fields directly. For the current turn the model
+    // only edits in memory, so this confirmation does not guarantee persistence.
     this.game.editOldTurnAndSave(this.attachment, this.arg, +turnNumber);
     return this.replyDeletable(`Turn ${turnNumber} has been updated.`)
   }

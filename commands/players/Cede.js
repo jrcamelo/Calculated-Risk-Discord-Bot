@@ -31,6 +31,8 @@ module.exports = class PlayerCedeCommand extends BaseCommand {
       }
       break
     }
+    // Save the cede before posting. Keep the queue until the message reference
+    // has been saved too, or this snapshot can overwrite a later action.
     if (this.saveOrReturnWarning()) return
     await this.sendReply(text || "Error")
     if (success) { 

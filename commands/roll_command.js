@@ -140,6 +140,8 @@ module.exports = class BaseRollCommand extends BaseCommand {
     return this.message._isSlashCommand && this.attachment
   }
 
+  // The roll was saved before posting. Await this second save inside the
+  // channel queue. Only the link changes, the ID stays tied to the input.
   async updateSlashRollLinks(rolls) {
     if (!this.message._isSlashCommand || !rolls || !rolls.length) return
 

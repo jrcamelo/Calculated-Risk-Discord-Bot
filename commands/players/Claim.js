@@ -17,6 +17,8 @@ module.exports = class ClaimCommand extends BaseCommand {
       this.arg = this.arg.slice(0, 50) + "...";
     }
 
+    // Clear the quit marker before admission checks. Existing players can rename
+    // even when claims are closed. Adding a player also clears lurker status.
     if (this.game.isPlayerPermaQuit(this.user.id)) {
       this.game.unquitPlayer(this.user.id);
       if (this.saveOrReturnWarning()) return;

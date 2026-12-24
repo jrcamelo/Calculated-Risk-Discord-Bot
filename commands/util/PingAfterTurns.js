@@ -52,6 +52,9 @@ module.exports = class PingAfterTurnsCommand extends BaseCommand {
       return `Keep the reason under ${reasonLimit + 1} characters.`;
   }
 
+  // Spectators can schedule for themselves. Only the master can target others.
+  // Confirmation is private, but Turn publishes the reason. Keep the first reason
+  // for each recipient and target turn, even when recipient lists overlap.
   async execute() {
     const { targetTurn, reason } = this;
     const reminders = this.game.turnReminders;
