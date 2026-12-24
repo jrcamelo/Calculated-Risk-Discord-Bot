@@ -12,6 +12,7 @@ module.exports = class Game {
     this.masterId = masterId
     this.masterUsername = masterUsername
     this.turnNumber = turnNumber
+    this.turnReminders = []
     this.startedAt = startedAt
     this.endedAt = endedAt
     this.uniqueId = `${channel}-${startedAt}`
@@ -43,6 +44,7 @@ module.exports = class Game {
   nextTurn(mup, description) {
     let oldFactionSlots = this._turn.factionSlots;
     this.turnNumber += 1
+    this.turnReminders = this.turnReminders.filter(r => r.targetTurn >= this.turnNumber)
     this._turn = Turn.fromPreviousTurn(this._database, this._turn, mup, description, this._turn.slots, this._turn.diplomacy, this._turn.pacts, this._turn.lurkers)
     this._turn.startedAt = Date.now()
 

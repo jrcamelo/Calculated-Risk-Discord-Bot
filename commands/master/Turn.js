@@ -24,8 +24,33 @@ module.exports = class TurnCommand extends BaseCommand {
     const status = new StatusCommand(this.message, this.args)
     await status.prepare()
     await status.tryExecute()
+    await this.sendTurnReminders()
     const ping = new PingCommand(this.message, this.args)
     await ping.prepare()
     await ping.tryExecute()
+  }
+
+  async sendTurnReminders() {
+    const { turnNumber, turnReminders } = this.game
+    const header = `⏰ **Turn ${turnNumber} — Reminders**`
+    let content = header
+    let users = []
+    const flush = async () => {
+      try {
+        await this.channel.send({ content, allowedMentions: { parse: [], users } })
+      } catch (error) {
+        console.error("Could not send turn reminders", error)
+      }
+      content = header
+      users = []
+    }
+    for (const { userId, targetTurn, reason } of turnReminders) {
+      if (targetTurn !== turnNumber) continue
+      const line = `\n<@${userId}> — ${reason || "Turn reminder"}`
+      if (content.length + line.length > 2000 || users.length === 100) await flush()
+      content += line
+      users.push(userId)
+    }
+    if (users.length) await flush()
   }
 }

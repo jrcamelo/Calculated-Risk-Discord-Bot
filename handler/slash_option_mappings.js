@@ -129,6 +129,14 @@ const SCHEMAS = {
   kill: { options: [userOption("player", "Player to kill.", false), stringOption("user_id", "Raw user id for a player no longer in server.", false)] },
   forcenap: { options: [userOption("player_a", "First player.", true), userOption("player_b", "Second player.", true)] },
   ping: { options: [] },
+  pingafterturns: {
+    options: [
+      { ...integerOption("turns", "Number of turns to wait.", true), minValue: 1 },
+      { ...stringOption("reason", "Public reminder text, e.g. Truce expires."), maxLength: 250 },
+      ...Array.from({ length: 10 }, (_, i) => userOption(i ? `user_${i + 1}` : "user",
+        i ? "Additional recipient (Master only)." : "Defaults to you. Masters can select other users.")),
+    ],
+  },
   pingalive: { options: [] },
   pingeveryone: { options: [] },
   revive: { options: [userOption("player", "Player to revive.", true)] },
@@ -219,6 +227,8 @@ function addOption(builder, option) {
     o.setName(option.name)
       .setDescription(option.description.slice(0, 100))
       .setRequired(Boolean(option.required))
+    if (option.minValue !== undefined) o.setMinValue(option.minValue)
+    if (option.maxLength !== undefined) o.setMaxLength(option.maxLength)
     if (option.choices) {
       for (const choice of option.choices) {
         o.addChoices({ name: choice, value: choice })
