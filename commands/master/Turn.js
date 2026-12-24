@@ -1,6 +1,7 @@
 const BaseCommand = require("../base_command")
 const StatusCommand = require("../info/Status")
 const PingCommand = require("./PlayerPing")
+const { stripDiscordMentions } = require("../../utils/discord")
 
 module.exports = class TurnCommand extends BaseCommand {
   static aliases = ["Turn", "Mup"]
@@ -48,7 +49,7 @@ module.exports = class TurnCommand extends BaseCommand {
     }
     for (const { userId, targetTurn, reason } of turnReminders) {
       if (targetTurn !== turnNumber) continue
-      const line = `\n<@${userId}> — ${reason || "Turn reminder"}`
+      const line = `\n<@${userId}> — ${stripDiscordMentions(reason) || "Turn reminder"}`
       if (content.length + line.length > 2000 || users.length === 100) await flush()
       content += line
       users.push(userId)

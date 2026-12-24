@@ -1,4 +1,5 @@
 const BaseCommand = require("../base_command");
+const { stripDiscordMentions } = require("../../utils/discord");
 const { SCHEMAS } = require("../../handler/slash_option_mappings");
 
 const options = SCHEMAS.pingafterturns.options;
@@ -47,9 +48,9 @@ module.exports = class PingAfterTurnsCommand extends BaseCommand {
     const reason = slash
       ? slash.getString("reason")
       : rest.filter((word) => !/^<@!?\d+>$/.test(word)).join(" ");
-    this.reason = (reason || "").trim().replace(/\s+/g, " ");
-    if (this.reason.length > reasonLimit)
-      return `Keep the reason under ${reasonLimit + 1} characters.`;
+    if (reason?.length > reasonLimit)
+      return `Keep the reason to ${reasonLimit} characters or fewer.`;
+    this.reason = stripDiscordMentions(reason);
   }
 
   // Spectators can schedule for themselves. Only the master can target others.

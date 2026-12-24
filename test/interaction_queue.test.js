@@ -118,9 +118,19 @@ test("spectators can only schedule their own reminders in ongoing games", { time
   assert.match(await schedule(channel, firstPlayer, { turns: 0 }), /positive/)
   assert.match(await schedule(channel, firstPlayer, { turns: 1, user_2: secondPlayer }), /Only the game Master/)
   assert.deepEqual(database.getGame().turnReminders, [])
-  const reason = `Truce with <@${secondPlayer.id}> ends @everyone`
-  assert.match(await schedule(channel, firstPlayer, { turns: 2, reason }), /Turn 2/)
-  assert.deepEqual(database.getGame().turnReminders, [{ userId: firstPlayer.id, targetTurn: 2, reason }])
+  const reason = `Truce <@${secondPlayer.id}> <@!${master.id}> <@&${guild.id}> ends @everyone @here`
+  const confirmation = await schedule(channel, firstPlayer, { turns: 2, reason })
+  assert.match(confirmation, /Turn 2/)
+  assert.ok(confirmation.endsWith("— Truce ends."))
+  assert.deepEqual(database.getGame().turnReminders, [{ userId: firstPlayer.id, targetTurn: 2, reason: "Truce ends" }])
+})
+
+test("reminder reasons accept 100 characters and reject 101", { timeout: 5000 }, async () => {
+  const { channel, database } = makeGame()
+  const reason = "a".repeat(100)
+  assert.match(await schedule(channel, firstPlayer, { turns: 1, reason: reason + "a" }), /100 characters/)
+  assert.match(await schedule(channel, firstPlayer, { turns: 1, reason }), /scheduled/)
+  assert.equal(database.getGame().turnReminders[0].reason, reason)
 })
 
 test("turn sends grouped reminders between status and ping and retains them for that turn", { timeout: 5000 }, async t => {
@@ -128,9 +138,11 @@ test("turn sends grouped reminders between status and ping and retains them for 
   const old = JSON.parse(fs.readFileSync(database.gameFilePath))
   delete old.turnReminders
   fs.writeFileSync(database.gameFilePath, JSON.stringify(old))
-  const reason = `Cooldown ends <@${master.id}> @everyone`
-  await schedule(channel, firstPlayer, { turns: 1, reason })
-  const result = await schedule(channel, master, { turns: 1, user: firstPlayer, user_2: secondPlayer, user_3: secondPlayer })
+  // Simulate a reason saved before mention stripping, targeting another allowed recipient.
+  const legacy = database.getGame()
+  legacy.turnReminders.push({ userId: firstPlayer.id, targetTurn: 1, reason: `Cooldown ends <@${secondPlayer.id}> @everyone` })
+  legacy.save()
+  const result = await schedule(channel, master, { turns: 1, reason: "@here", user: firstPlayer, user_2: secondPlayer, user_3: secondPlayer })
   assert.match(result, /Already scheduled/)
   await schedule(channel, firstPlayer, { turns: 2, reason: "Truce ends" })
   const Status = require("../commands/info/Status")
@@ -143,8 +155,10 @@ test("turn sends grouped reminders between status and ping and retains them for 
   assert.equal(advance.events[3].payload.content, "Nobody is playing yet.")
   const reminder = advance.events[2].payload
   assert.deepEqual(reminder.allowedMentions, { parse: [], users: [firstPlayer.id, secondPlayer.id] })
-  assert.ok(reminder.content.includes(reason))
-  assert.match(reminder.content, /Turn reminder/)
+  assert.deepEqual(reminder.content.split("\n").slice(1), [
+    `<@${firstPlayer.id}> — Cooldown ends`,
+    `<@${secondPlayer.id}> — Turn reminder`,
+  ])
   assert.doesNotMatch(reminder.content, /Truce ends/)
   const game = database.getGame()
   assert.deepEqual(game.turnReminders.map(r => r.targetTurn), [1, 1, 2])

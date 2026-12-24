@@ -132,7 +132,7 @@ const SCHEMAS = {
   pingafterturns: {
     options: [
       { ...integerOption("turns", "Number of turns to wait.", true), minValue: 1 },
-      { ...stringOption("reason", "Public reminder text, e.g. Truce expires."), maxLength: 250 },
+      { ...stringOption("reason", "Public reminder text. Mentions are removed."), maxLength: 100 },
       ...Array.from({ length: 3 }, (_, i) => userOption(i ? `user_${i + 1}` : "user",
         i ? "Additional recipient (Master only)." : "Defaults to you. Masters can select other users.")),
     ],

@@ -70,6 +70,13 @@ function userIdtoDiscordPing(userId) {
   return `<@!${userId}>`;
 }
 
+function stripDiscordMentions(text) {
+  return (text || "")
+    .replace(/<@[!&]?\d+>|@(?:everyone|here)\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function ignoreDiscordMention(text) {
   let regex = /<@!?(\d+)>/g;
   return text.replace(regex, '');
@@ -103,6 +110,7 @@ module.exports = {
   discordPingToUserID,
   userIdtoDiscordPing,
   ignoreDiscordMention,
+  stripDiscordMentions,
   getMentionAndArg,
   channelMention,
 }
